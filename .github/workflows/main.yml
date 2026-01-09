@@ -1,0 +1,43 @@
+name: Windows RDP (Tailscale)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  rdp:
+    runs-on: windows-latest
+    timeout-minutes: 360
+
+    steps:
+    - name: Enable RDP
+      run: |
+        net user trader P@ssw0rd123 /add
+        net localgroup administrators trader /add
+        reg add "HKLM\SYSTEM\CurrentControlSet\Control\Terminal Server" /v fDenyTSConnections /t REG_DWORD /d 0 /f
+        Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+
+    - name: Install Tailscale
+      run: |
+        Invoke-WebRequest https://pkgs.tailscale.com/stable/tailscale-setup-latest.exe -OutFile tailscale.exe
+        Start-Process tailscale.exe -ArgumentList "/quiet" -Wait
+
+    - name: Connect to Tailscale
+      env:
+        TS_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
+      run: |
+        "C:\Program Files\Tailscale\tailscale.exe" up --authkey=$Env:TS_AUTHKEY --hostname=github-rdp --accept-dns=false
+
+    - name: Show RDP Info
+      run: |
+        echo "======================================"
+        echo "USERNAME : trader"
+        echo "PASSWORD : P@ssw0rd123"
+        echo "Check Tailscale Admin for IP"
+        echo "======================================"
+
+    - name: Keep Alive (Auto-Reconnect)
+      run: |
+        while ($true) {
+          Write-Host "RDP running via Tailscale..."
+          Start-Sleep -Seconds 300
+        }
